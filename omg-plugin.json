@@ -4,7 +4,7 @@
     "en": "Tripo Studio",
     "zh-CN": "Tripo Studio"
   },
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": {
     "en": "Full Tripo Studio 3D workbench inside OhMyGame: HD v3.5 / Smart Mesh P2, 4-view turnaround, image split, Texture 4.0, Smart Low-Poly, parts, rig, motion & 6-format export via OAuth",
     "zh-CN": "在 OhMyGame 内复刻完整 Tripo Studio 官网工作台：HD v3.5 / Smart Mesh P2、四视图生成与拆图、贴图 4.0/超分、智能低模、部件拆分补全、绑骨动画与多格式导出（OAuth 登录）"

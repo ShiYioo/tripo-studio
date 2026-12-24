@@ -598,7 +598,7 @@ test("Tripo Studio v0.2.0 full official workflow parity: OAuth PKCE, 4-view/spli
     assert.ok(mock.state.calls.some((c) => c.name === "tripo_uv_unwrap"));
 
     // 8. Smart Low-Poly P2.0 (20k quads!), Remesh, Segment (returns partNames), Complete
-    await byName.get("lowpoly").run({ file: "hero.glb", version: "P2.0", faces: 20_000, quad: true, smartUv: true }, ctx.host);
+    await byName.get("lowpoly").run({ file: "hero.glb", model: "P2.0", faces: 20_000, quad: true, smartUv: true }, ctx.host);
     const lpCall = mock.state.calls.find((c) => c.name === "tripo_smart_low_poly_model");
     assert.equal(lpCall.args.model_version, "P-v4.0-20261209");
     assert.equal(lpCall.args.quad, true);

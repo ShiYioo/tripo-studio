@@ -34,7 +34,7 @@ Use OhMyGame's native Tripo Studio commands or open the **Tripo Studio** right-s
 - Retexture: `omg tripo-studio retexture <file.glb> --prompt "..." --texture-mode traditional --texture-resolution 4K --pbr --delight`
 - Upscale textures: `omg tripo-studio upscale-texture <file.glb> --texture-resolution 4K|8K`
 - Standalone PBR / UV unwrap: `omg tripo-studio pbr <file.glb>`, `omg tripo-studio uv <file.glb>`
-- Smart Low-Poly P1/P2: `omg tripo-studio lowpoly <file.glb> --version P2.0 --faces 8000 --quad --bake --smart-uv`
+- Smart Low-Poly P1/P2: `omg tripo-studio lowpoly <file.glb> --model P2.0 --faces 8000 --quad --bake --smart-uv`
 - Remesh (untextured): `omg tripo-studio remesh <file.glb> --faces 10000 --quad`
 - Segment & complete parts: `omg tripo-studio segment <file.glb> --granularity balanced`, then `omg tripo-studio complete --model-id <uuid>`
 - Rig / preset animations / Text-to-Motion:

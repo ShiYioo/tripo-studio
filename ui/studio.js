@@ -1080,7 +1080,7 @@ $("btn-lowpoly").addEventListener("click", () => {
   if (!src) return showNotice(STR.needModel, "warning");
   void runCall("tripo_studio_lowpoly", {
     ...src,
-    version: $("lp-version").value,
+    model: $("lp-version").value,
     faces: Number($("lp-faces").value) || 4000,
     quad: $("lp-quad").checked,
     bake: $("lp-bake").checked,

@@ -275,7 +275,7 @@ export default [
       properties: {
         file: { type: "string", minLength: 1, description: "Source .glb model in the project" },
         modelId: { type: "string", minLength: 1, description: "Existing Tripo Studio model ID" },
-        version: { enum: ["P1.0", "P2.0"], default: "P1.0", description: "Smart Low-Poly version (P1.0 quad max 10k, P2.0 quad max 25k)" },
+        model: { enum: ["P1.0", "P2.0"], default: "P1.0", description: "Smart Low-Poly model version (P1.0 quad max 10k, P2.0 quad max 25k)" },
         faces: { type: "integer", minimum: 500, maximum: 25_000, default: 4_000, description: "Target face limit" },
         quad: { type: "boolean", default: false, description: "Use quad topology instead of triangles" },
         bake: { type: "boolean", default: true, description: "Bake high-resolution texture/normal details onto the low-poly mesh" },
