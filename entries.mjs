@@ -31,11 +31,11 @@ export default [
           maxItems: 4,
           description: "One reference picture, or up to four views in order front, left, back, right",
         },
-        faces: { type: "integer", minimum: 48, maximum: 1_500_000, description: "Target face limit; defaults per model" },
+        faces: { type: "integer", minimum: 500, maximum: 2_000_000, description: "Target face limit; defaults per model" },
         texture: { type: "boolean", default: true, description: "Generate textures" },
         pbr: { type: "boolean", default: false, description: "Generate PBR metallic/roughness/normal maps" },
-        textureResolution: { enum: ["2K", "4K"], default: "2K", description: "Texture resolution (4K uses extra credits)" },
-        quad: { type: "boolean", default: false, description: "Prefer quad topology" },
+        textureResolution: { enum: ["2K", "4K", "8K"], default: "2K", description: "Texture detail level (2K standard, 4K detailed, 8K extreme)" },
+        quad: { type: "boolean", default: false, description: "Prefer quad topology (ignored on triangle-only models)" },
       },
       allOf: Object.entries(MODELS).map(([id, spec]) => ({
         if: { properties: { model: { const: id } }, required: ["model"] },
@@ -66,7 +66,7 @@ export default [
         modelId: { type: "string", minLength: 1, description: "Existing Tripo Studio model ID instead of a local file" },
         prompt: { type: "string", minLength: 1, maxLength: 1024, description: "Text prompt describing the new texture" },
         image: { type: "string", minLength: 1, description: "Reference picture in the project (PNG/JPEG/WebP)" },
-        textureResolution: { enum: ["2K", "4K"], default: "2K", description: "Output texture resolution" },
+        textureResolution: { enum: ["2K", "4K", "8K"], default: "2K", description: "Output texture detail level" },
         pbr: { type: "boolean", default: false, description: "Generate PBR material maps" },
       },
     },
@@ -88,8 +88,9 @@ export default [
       properties: {
         file: { type: "string", minLength: 1, description: "Source .glb model in the project" },
         modelId: { type: "string", minLength: 1, description: "Existing Tripo Studio model ID instead of a local file" },
-        faces: { type: "integer", minimum: 500, maximum: 50_000, default: 4_000, description: "Target face limit" },
+        faces: { type: "integer", minimum: 500, maximum: 25_000, default: 4_000, description: "Target face limit (500–20,000 triangles; 500–10,000/25,000 quads)" },
         quad: { type: "boolean", default: false, description: "Use quad topology instead of triangles" },
+        bake: { type: "boolean", default: true, description: "Bake high-resolution texture/normal details onto the low-poly mesh" },
         smartUv: { type: "boolean", default: false, description: "Run Smart UV unwrapping (Pro/Advanced/Max)" },
       },
     },
@@ -164,6 +165,7 @@ export default [
       type: "object",
       properties: {
         refresh: { type: "boolean", default: false, description: "Bypass cached tool list and re-query the server" },
+        schemas: { type: "boolean", default: false, description: "Include tool input schemas in structured output" },
       },
     },
     async run(input, host) {
@@ -172,6 +174,7 @@ export default [
       const list = [...map.values()].map((tool) => ({
         name: tool.name,
         ...(typeof tool.description === "string" ? { description: tool.description } : {}),
+        ...(input.schemas && tool.inputSchema ? { inputSchema: tool.inputSchema } : {}),
       }));
       return {
         text: `Tripo Studio MCP exposes ${list.length} tools:\n${list.map((t) => `- ${t.name}`).join("\n")}`,
