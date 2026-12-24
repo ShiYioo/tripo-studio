@@ -1,58 +1,22 @@
-# Tripo Studio for OhMyGame
+# Tripo Studio for OhMyGame (`tripo-studio`)
 
-An [OhMyGame](https://ohmygame.ai) plugin that connects Canvas **3D Model** nodes, `omg gen 3d`, and 3D file actions directly to **Tripo Studio MCP** (`https://msapi.tripo3d.ai/mcp`) via **OAuth 2.1 PKCE** — so you can spend your **Tripo Studio subscription credits** (Basic, Starter, Pro, Advanced, Max) without buying separate developer API credits.
+Official-parity **Tripo Studio** 3D workbench inside [OhMyGame](https://ohmygame.ai), powered by [Tripo Studio MCP](https://msapi.tripo3d.ai/mcp) over **OAuth 2.1 PKCE** — spend your personal Tripo Studio subscription credits (Basic / Starter / Pro / Advanced / Max) directly in OhMyGame with **no developer API key required**.
 
-## Features
+## Features (`v0.2.0`)
 
-- **Native Canvas `model-3d` integration (`provides: "3d"`)**: Select `Tripo HD v3.5`, `Tripo Smart Mesh P2`, `Tripo Smart Mesh P1`, `Tripo HD v3.1`, `v3.0`, or `v2.5` directly inside any Canvas 3D node or via `omg gen 3d`. Supports text-to-3D, single-image-to-3D, and 4-view (`front, left, back, right`) generation.
-- **3D file actions (`tool: { media: ["3d"] }`)**: Right-click any `.glb` node on Canvas or open the 3D viewer toolbar to **Retexture**, **Smart Low-Poly**, or **Rig & Animate** using your Studio credits.
-- **Zero API Key setup**: Uses RFC 9728 / RFC 8414 OAuth discovery + RFC 7591 Dynamic Client Registration + PKCE S256 with automatic `refresh_token` renewal. Tokens stay owner-only (`0600`) in `<OMG_HOME>/plugin-data/tripo-studio/auth.json`.
-- **Credit-safe execution**: Persists 24-hour idempotency task receipts (`pending-tasks/`) so retries resume in-flight jobs instead of double-charging, and caches paid rigs for 6 days (`rigs/`) when re-animating characters.
-- **Schema-adaptive MCP client**: Discovers live tool schemas from `tools/list` (supporting JSON and SSE Streamable HTTP responses), adapts arguments dynamically, and verifies downloaded GLB headers.
+- **Dedicated Tripo Studio Workspace Panel** (opens right next to Canvas / Game / Chat):
+  - **Generate**: Text-to-3D, Single-Image-to-3D, and **4-slot Multi-View 3D** (`Front * / Left / Back / Right`) with drag-and-drop upload, project image picking, one-click **Generate 4 Views**, **Split Image** (for composite 3-view sheets), and **Upscale Image**.
+  - **Full Official Quality Controls**: Tripo HD v3.5 (`standard` 2M / `detailed` 5M native faces), Smart Mesh P2 (quads + symmetry), HD v3.1, Smart Mesh P1, HD v3.0/v2.5; Texture 3.5 / Texture 4.0 / Seamless 3D Native; 2K / 4K / 8K; PBR; Delight; Generate Parts.
+  - **Edit & Export**: Retexture (text / image / multi-view / style reference / part-scoped), Texture Upscale 4K/8K, standalone PBR, UV Unwrap, Smart Low-Poly P1.0/P2.0 (up to 25k quads + Bake + Smart UV), Remesh, Segment & Complete Parts, and **6-format Export** (`GLB`, `FBX` [Blender/3dsMax/Mixamo], `OBJ`, `USDZ`, `STL`, `3MF`).
+  - **Rig & Motion**: Auto-Rig (8 topologies × 6 engine specs with 6-day paid rig reuse), live searchable official Motion Presets (up to 5 clips), and multi-segment **Text-to-Motion** (1–5 segments).
+  - **My Studio Cloud Library**: Browse your `studio.tripo3d.ai` cloud models, pull GLBs straight into your OhMyGame project / Canvas, and monitor or cancel active cloud tasks.
+- **Native Canvas Integration (`provides: "3d"`)**: Select `Tripo HD v3.5` / `Smart Mesh P2` directly on any Canvas `model-3d` node.
+- **Right-Click File Actions**: Image actions (`multiview-images`, `split-image`, `upscale-image`) and 3D model actions (`retexture`, `upscale-texture`, `pbr`, `uv`, `lowpoly`, `remesh`, `segment`, `complete`, `rig`, `animate`, `motion`, `export`).
 
-## Install
+## Install in OhMyGame
 
 ```bash
 omg plugin add ShiYioo/tripo-studio --yes
 ```
 
-## Sign in
-
-- **Web / Desktop UI**: Open **Settings → Plugins → Tripo Studio**, click **Sign in with Tripo Studio**, copy and open the sign-in link in your browser, and approve access.
-- **CLI**:
-  ```bash
-  omg tripo-studio login
-  ```
-
-## Usage
-
-```bash
-# Check Studio credit balance
-omg tripo-studio balance
-
-# Generate onto Canvas using Tripo Studio subscription credits
-omg gen 3d "a cartoon wooden treasure chest with brass trim" --model tripo-studio/v3.5-20261108
-
-# Optimize a GLB into a game-ready low-poly mesh
-omg tripo-studio lowpoly assets/chest.glb --faces 4000 --quad
-
-# Retexture a GLB
-omg tripo-studio retexture assets/chest.glb --prompt "weathered pirate gold and dark oak" --pbr
-
-# Rig & animate a character GLB
-omg tripo-studio animate assets/hero.glb --moves idle walk run
-```
-
-## Development & Tests
-
-```bash
-# Run full mock OAuth 2.1 + Streamable HTTP MCP + upload/download test suite
-node --test
-
-# Validate plugin manifest, examples, and bundle size against OhMyGame
-omg plugin check .
-```
-
-## License
-
-MIT
+Then open the **Tripo Studio** panel in your project (or **Settings → Tripo Studio**) and sign in with your Tripo Studio account.

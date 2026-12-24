@@ -4,30 +4,41 @@
     "en": "Tripo Studio",
     "zh-CN": "Tripo Studio"
   },
-  "version": "0.1.3",
+  "version": "0.2.0",
   "description": {
-    "en": "Generate, retexture, optimize, and animate 3D models on Canvas using your Tripo Studio subscription credits (OAuth, no API key)",
-    "zh-CN": "使用 Tripo Studio 网页订阅积分在画布上生成、重绘贴图、优化低模与绑定动画 3D 模型（OAuth 登录，无需 API Key）"
+    "en": "Full Tripo Studio 3D workbench inside OhMyGame: HD v3.5 / Smart Mesh P2, 4-view turnaround, image split, Texture 4.0, Smart Low-Poly, parts, rig, motion & 6-format export via OAuth",
+    "zh-CN": "在 OhMyGame 内复刻完整 Tripo Studio 官网工作台：HD v3.5 / Smart Mesh P2、四视图生成与拆图、贴图 4.0/超分、智能低模、部件拆分补全、绑骨动画与多格式导出（OAuth 登录）"
   },
   "about": {
-    "en": "Connects OhMyGame directly to Tripo Studio MCP (https://msapi.tripo3d.ai/mcp) via OAuth 2.1 PKCE so your personal Tripo Studio subscription credits (Basic, Starter, Pro, Advanced, Max) work natively in Canvas model-3d nodes, `omg gen 3d`, and 3D file actions — without purchasing separate developer API credits.",
-    "zh-CN": "通过 OAuth 2.1 PKCE 直连 Tripo Studio MCP（https://msapi.tripo3d.ai/mcp），让你的 Tripo Studio 个人订阅积分（含 Pro / Advanced / Max）直接用于画布 model-3d 节点、`omg gen 3d` 以及 3D 文件右键动作，无需额外充值开发者 API 积分。"
+    "en": "Connects OhMyGame directly to Tripo Studio MCP (https://msapi.tripo3d.ai/mcp) via OAuth 2.1 PKCE using your personal Tripo Studio subscription credits (no API key). Opens a full Tripo Studio workbench panel inside your project with 4-slot Multi-View generation, one-click 4-view turnaround & image splitting, HD Detailed geometry (up to 5M faces), Texture 4.0 / Native seamless textures / 4K-8K upscaling / PBR / Delight, Smart Low-Poly P1/P2, Remesh, Segment & Complete parts, UV unwrap, Auto-Rig, official Motion Presets & Text-to-Motion, cloud library sync, and 6-format export (GLB/FBX/OBJ/USDZ/STL/3MF).",
+    "zh-CN": "通过 OAuth 2.1 PKCE 直连 Tripo Studio MCP（https://msapi.tripo3d.ai/mcp），直接使用你的 Tripo Studio 个人网页订阅积分（无需 API Key）。在项目内提供完整的 Tripo Studio 工作台面板：支持文生/单图/专属四视图槽位（含一键单图生四视图、智能拆图、图片超分）、HD v3.5 超精几何（最高 500 万面）、Texture 4.0 / 无缝 3D 贴图 / 4K-8K 贴图超分 / PBR / 去光照 Delight、Smart Low-Poly P1/P2 与 Remesh、部件拆分与补全、UV 展平、自动绑骨与官网预设/文生动作、云端资产库同步及 6 种格式导出（GLB/FBX/OBJ/USDZ/STL/3MF）。"
   },
   "homepage": "https://github.com/ShiYioo/tripo-studio",
   "icon": "assets/icon.svg",
   "categories": ["3d", "integration"],
+  "uses": ["project_assets", "canvas_edit"],
   "try": [
     {
-      "en": "Generate a low-poly treasure chest 3D model with Tripo Studio and place it on the canvas.",
-      "zh-CN": "用 Tripo Studio 生成一个低模宝箱 3D 模型并放到画布上。"
+      "en": "Open the Tripo Studio panel, turn my front character picture into 4 views, and generate a high-detail 3D model.",
+      "zh-CN": "打开 Tripo Studio 面板，把我的正面角色图生成四视图并生成高精 3D 模型。"
     },
     {
-      "en": "Check my Tripo Studio credit balance.",
-      "zh-CN": "查一下我的 Tripo Studio 剩余积分。"
+      "en": "Rig my 3D character with Tripo Studio and apply a custom text-to-motion dance animation.",
+      "zh-CN": "用 Tripo Studio 给我的 3D 角色绑骨并生成一段自定义文字描述的动作动画。"
     }
   ],
   "entries": "./entries.mjs",
   "pages": [
+    {
+      "id": "studio",
+      "place": "project",
+      "file": "ui/studio.html",
+      "title": {
+        "en": "Tripo Studio",
+        "zh-CN": "Tripo Studio"
+      },
+      "area": "right"
+    },
     {
       "id": "settings",
       "place": "settings",

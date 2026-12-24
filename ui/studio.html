@@ -1,0 +1,929 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="/_ohmygame/plugin-ui.css" />
+    <script type="module" src="/_ohmygame/ui/1/index.js"></script>
+    <script type="module" src="studio.js"></script>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: transparent;
+        color: var(--color-text);
+        font-family: var(--font-sans);
+        font-size: var(--text-sm);
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .studio-shell {
+        display: flex;
+        flex-direction: column;
+        height: 100vh;
+        overflow: hidden;
+      }
+      .studio-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-2);
+        padding: 10px 12px;
+        border-bottom: 1px solid var(--color-border);
+        background: var(--color-surface);
+        flex: none;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+      }
+      .brand-title {
+        font-weight: 600;
+        font-size: var(--text-md);
+        white-space: nowrap;
+      }
+      .tabs {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 4px;
+        padding: 6px 10px;
+        border-bottom: 1px solid var(--color-border);
+        background: var(--color-surface);
+        flex: none;
+      }
+      .tab-btn {
+        border: 0;
+        background: transparent;
+        color: var(--color-text-secondary);
+        font: inherit;
+        font-size: var(--text-xs);
+        font-weight: 500;
+        padding: 6px 4px;
+        border-radius: var(--radius-md);
+        cursor: pointer;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .tab-btn:hover {
+        background: var(--color-hover);
+        color: var(--color-text);
+      }
+      .tab-btn[aria-selected="true"] {
+        background: var(--color-selected);
+        color: var(--color-text);
+        font-weight: 600;
+      }
+      .studio-body {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .card {
+        display: grid;
+        gap: 10px;
+        padding: 12px;
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-lg);
+        background: var(--color-surface);
+      }
+      .card-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .card-title {
+        margin: 0;
+        font-size: var(--text-sm);
+        font-weight: 600;
+      }
+      .muted {
+        color: var(--color-text-secondary);
+        font-size: var(--text-xs);
+        line-height: 1.45;
+        margin: 0;
+      }
+      .seg {
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: 1fr;
+        gap: 4px;
+        padding: 3px;
+        border-radius: var(--radius-md);
+        background: var(--color-fill);
+        border: 1px solid var(--color-hairline);
+      }
+      .seg button {
+        border: 0;
+        background: transparent;
+        color: var(--color-text-secondary);
+        font: inherit;
+        font-size: var(--text-xs);
+        font-weight: 500;
+        padding: 5px 6px;
+        border-radius: var(--radius-sm);
+        cursor: pointer;
+      }
+      .seg button[aria-pressed="true"] {
+        background: var(--color-surface-raised, var(--color-surface));
+        color: var(--color-text);
+        font-weight: 600;
+        box-shadow: var(--shadow-segment, 0 1px 2px rgba(0, 0, 0, 0.08));
+      }
+      .field {
+        display: grid;
+        gap: 4px;
+      }
+      .field-label {
+        font-size: var(--text-xs);
+        font-weight: 500;
+        color: var(--color-text-secondary);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+      }
+      textarea,
+      select,
+      input[type="text"],
+      input[type="number"] {
+        width: 100%;
+        font: inherit;
+        font-size: var(--text-sm);
+        color: var(--color-text);
+        background: var(--color-stage, var(--color-fill));
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-md);
+        padding: 7px 9px;
+        outline: none;
+      }
+      textarea:focus,
+      select:focus,
+      input[type="text"]:focus,
+      input[type="number"]:focus {
+        border-color: var(--color-accent, var(--color-ink));
+      }
+      textarea {
+        resize: vertical;
+        min-height: 68px;
+      }
+      .grid-2 {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .toggle-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 4px 0;
+      }
+      .toggle-row label {
+        font-size: var(--text-xs);
+        color: var(--color-text);
+        cursor: pointer;
+        user-select: none;
+      }
+      .view-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+      }
+      .view-slot {
+        position: relative;
+        display: grid;
+        place-items: center;
+        min-height: 106px;
+        padding: 8px;
+        border: 1px dashed var(--color-border-strong, var(--color-border));
+        border-radius: var(--radius-md);
+        background: var(--color-fill);
+        text-align: center;
+        cursor: pointer;
+        overflow: hidden;
+        transition: border-color 120ms ease, background 120ms ease;
+      }
+      .view-slot:hover,
+      .view-slot.drag-over {
+        border-color: var(--color-accent, var(--color-ink));
+        background: var(--color-hover);
+      }
+      .view-slot.filled {
+        border-style: solid;
+        padding: 4px;
+      }
+      .view-slot img {
+        max-width: 100%;
+        max-height: 92px;
+        object-fit: contain;
+        border-radius: var(--radius-sm);
+        pointer-events: none;
+      }
+      .view-tag {
+        position: absolute;
+        top: 5px;
+        left: 5px;
+        font-size: 10px;
+        font-weight: 600;
+        padding: 2px 6px;
+        border-radius: 999px;
+        background: var(--color-surface);
+        border: 1px solid var(--color-border);
+        color: var(--color-text);
+      }
+      .view-clear {
+        position: absolute;
+        top: 5px;
+        right: 5px;
+        width: 20px;
+        height: 20px;
+        border: 1px solid var(--color-border);
+        border-radius: 999px;
+        background: var(--color-surface);
+        color: var(--color-text);
+        font-size: 12px;
+        line-height: 1;
+        cursor: pointer;
+        display: grid;
+        place-items: center;
+      }
+      .view-empty-hint {
+        display: grid;
+        gap: 4px;
+        padding-top: 14px;
+        color: var(--color-text-secondary);
+        font-size: var(--text-xs);
+      }
+      .view-path {
+        position: absolute;
+        bottom: 4px;
+        left: 5px;
+        right: 5px;
+        font-size: 10px;
+        color: var(--color-text-secondary);
+        background: color-mix(in srgb, var(--color-surface) 88%, transparent);
+        border-radius: 4px;
+        padding: 1px 4px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .split-tray {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+        gap: 6px;
+      }
+      .split-item {
+        display: grid;
+        gap: 4px;
+        padding: 6px;
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-md);
+        background: var(--color-fill);
+      }
+      .split-item-name {
+        font-size: 10px;
+        color: var(--color-text-secondary);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .chip-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .chip {
+        border: 1px solid var(--color-border);
+        background: var(--color-fill);
+        color: var(--color-text-secondary);
+        font: inherit;
+        font-size: var(--text-xs);
+        padding: 4px 8px;
+        border-radius: 999px;
+        cursor: pointer;
+      }
+      .chip[aria-pressed="true"] {
+        border-color: var(--color-accent, var(--color-ink));
+        background: var(--color-selected);
+        color: var(--color-text);
+        font-weight: 600;
+      }
+      .asset-grid {
+        display: grid;
+        gap: 8px;
+      }
+      .asset-card {
+        display: grid;
+        grid-template-columns: 56px minmax(0, 1fr);
+        gap: 10px;
+        padding: 8px;
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-md);
+        background: var(--color-fill);
+        align-items: center;
+      }
+      .asset-thumb {
+        width: 56px;
+        height: 56px;
+        border-radius: var(--radius-sm);
+        background: var(--color-stage);
+        border: 1px solid var(--color-hairline);
+        overflow: hidden;
+        display: grid;
+        place-items: center;
+        font-size: 10px;
+        color: var(--color-text-tertiary);
+      }
+      .asset-thumb img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+      .asset-meta {
+        min-width: 0;
+        display: grid;
+        gap: 4px;
+      }
+      .asset-id {
+        font-family: var(--font-mono);
+        font-size: 11px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .progress-banner {
+        display: grid;
+        gap: 6px;
+        padding: 10px 12px;
+        border-radius: var(--radius-md);
+        background: var(--color-fill);
+        border: 1px solid var(--color-border);
+      }
+      .progress-bar {
+        height: 5px;
+        border-radius: 999px;
+        background: var(--color-border);
+        overflow: hidden;
+      }
+      .progress-bar > span {
+        display: block;
+        height: 100%;
+        width: 0%;
+        background: var(--color-accent, var(--color-ink));
+        transition: width 180ms ease;
+      }
+      .seg-item {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 68px 28px;
+        gap: 6px;
+        align-items: center;
+      }
+      .preset-box {
+        max-height: 170px;
+        overflow-y: auto;
+        padding: 6px;
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-md);
+        background: var(--color-stage, var(--color-fill));
+      }
+      .studio-footer {
+        padding: 8px 12px;
+        border-top: 1px solid var(--color-border);
+        background: var(--color-surface);
+        flex: none;
+        display: grid;
+        gap: 6px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="studio-shell">
+      <header class="studio-top">
+        <div class="brand">
+          <span class="brand-title">Tripo Studio</span>
+          <omg-badge id="auth-badge">…</omg-badge>
+        </div>
+        <div class="row">
+          <omg-button id="btn-auth-login" variant="primary" size="sm" hidden>Sign in</omg-button>
+          <omg-button id="btn-refresh-all" size="sm" variant="ghost">↻</omg-button>
+        </div>
+      </header>
+
+      <nav class="tabs" role="tablist">
+        <button class="tab-btn" role="tab" data-tab="generate" aria-selected="true" id="tab-generate">Generate</button>
+        <button class="tab-btn" role="tab" data-tab="edit" aria-selected="false" id="tab-edit">Edit &amp; Export</button>
+        <button class="tab-btn" role="tab" data-tab="rig" aria-selected="false" id="tab-rig">Rig &amp; Motion</button>
+        <button class="tab-btn" role="tab" data-tab="library" aria-selected="false" id="tab-library">My Studio</button>
+      </nav>
+
+      <main class="studio-body">
+        <!-- Inline OAuth login banner when signed out -->
+        <section class="card" id="auth-card" hidden>
+          <div class="card-head">
+            <h3 class="card-title" id="t-auth-title">Connect Tripo Studio</h3>
+          </div>
+          <p class="muted" id="t-auth-desc"></p>
+          <div class="row">
+            <omg-button id="btn-auth-start" variant="primary" size="sm"></omg-button>
+          </div>
+          <div id="auth-pending" hidden>
+            <p class="muted" id="t-auth-pending"></p>
+            <div class="row" style="margin-top:6px">
+              <input type="text" id="auth-url" readonly />
+              <omg-button id="btn-auth-copy" size="sm"></omg-button>
+            </div>
+            <div class="row" style="margin-top:6px">
+              <input type="text" id="auth-callback" placeholder="http://127.0.0.1:.../callback?code=..." />
+              <omg-button id="btn-auth-complete" size="sm"></omg-button>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 1: GENERATE -->
+        <section id="panel-generate" class="grid-stack" style="display:grid;gap:12px">
+          <div class="card">
+            <div class="seg" role="group" id="gen-mode-seg">
+              <button type="button" data-mode="text" aria-pressed="false" id="mode-text">Text to 3D</button>
+              <button type="button" data-mode="image" aria-pressed="true" id="mode-image">Image to 3D</button>
+              <button type="button" data-mode="multiview" aria-pressed="false" id="mode-multiview">Multi-View 3D</button>
+            </div>
+
+            <!-- Text input -->
+            <div id="gen-text-box" hidden style="display:grid;gap:8px">
+              <div class="field">
+                <span class="field-label" id="t-prompt-label">Prompt</span>
+                <textarea id="gen-prompt" placeholder="A stylized mecha knight with glowing visor…"></textarea>
+              </div>
+              <div class="field" id="gen-neg-wrap">
+                <span class="field-label" id="t-neg-label">Negative prompt (HD)</span>
+                <input type="text" id="gen-neg" placeholder="blurry, low quality, broken limbs" />
+              </div>
+            </div>
+
+            <!-- Single image input -->
+            <div id="gen-image-box" style="display:grid;gap:8px">
+              <div class="view-slot" id="slot-single" data-slot="single">
+                <span class="view-tag" id="t-single-tag">Reference Image</span>
+                <button type="button" class="view-clear" data-clear="single" hidden>×</button>
+                <div class="view-empty-hint" id="empty-single"></div>
+                <img id="img-single" hidden alt="" />
+                <span class="view-path" id="path-single" hidden></span>
+              </div>
+              <div class="row">
+                <select id="pick-single" style="flex:1;min-width:120px"></select>
+              </div>
+              <div class="row">
+                <omg-button id="btn-make-4view" size="sm"></omg-button>
+                <omg-button id="btn-split-sheet" size="sm"></omg-button>
+                <omg-button id="btn-upscale-img" size="sm"></omg-button>
+              </div>
+            </div>
+
+            <!-- Multi-view 4 slots -->
+            <div id="gen-multiview-box" hidden style="display:grid;gap:8px">
+              <p class="muted" id="t-mv-hint"></p>
+              <div class="view-grid">
+                <div class="view-slot" id="slot-front" data-slot="front">
+                  <span class="view-tag" id="t-slot-front">Front *</span>
+                  <button type="button" class="view-clear" data-clear="front" hidden>×</button>
+                  <div class="view-empty-hint" id="empty-front"></div>
+                  <img id="img-front" hidden alt="" />
+                  <span class="view-path" id="path-front" hidden></span>
+                </div>
+                <div class="view-slot" id="slot-left" data-slot="left">
+                  <span class="view-tag" id="t-slot-left">Left</span>
+                  <button type="button" class="view-clear" data-clear="left" hidden>×</button>
+                  <div class="view-empty-hint" id="empty-left"></div>
+                  <img id="img-left" hidden alt="" />
+                  <span class="view-path" id="path-left" hidden></span>
+                </div>
+                <div class="view-slot" id="slot-back" data-slot="back">
+                  <span class="view-tag" id="t-slot-back">Back</span>
+                  <button type="button" class="view-clear" data-clear="back" hidden>×</button>
+                  <div class="view-empty-hint" id="empty-back"></div>
+                  <img id="img-back" hidden alt="" />
+                  <span class="view-path" id="path-back" hidden></span>
+                </div>
+                <div class="view-slot" id="slot-right" data-slot="right">
+                  <span class="view-tag" id="t-slot-right">Right</span>
+                  <button type="button" class="view-clear" data-clear="right" hidden>×</button>
+                  <div class="view-empty-hint" id="empty-right"></div>
+                  <img id="img-right" hidden alt="" />
+                  <span class="view-path" id="path-right" hidden></span>
+                </div>
+              </div>
+              <div class="grid-2">
+                <select id="pick-front"></select>
+                <select id="pick-left"></select>
+                <select id="pick-back"></select>
+                <select id="pick-right"></select>
+              </div>
+              <div class="row">
+                <omg-button id="btn-mv-from-front" size="sm"></omg-button>
+                <omg-button id="btn-mv-split-sheet" size="sm"></omg-button>
+              </div>
+            </div>
+
+            <!-- Split images tray (shown after smart split) -->
+            <div id="split-tray-wrap" hidden style="display:grid;gap:6px">
+              <span class="field-label" id="t-split-tray">Split Results — Assign to View</span>
+              <div class="split-tray" id="split-tray"></div>
+            </div>
+          </div>
+
+          <!-- Official Tripo Studio Model & Quality Parameters -->
+          <div class="card">
+            <div class="card-head">
+              <h3 class="card-title" id="t-params-title">Model &amp; Quality</h3>
+            </div>
+
+            <div class="field">
+              <span class="field-label" id="t-model-label">Model Version</span>
+              <select id="gen-model">
+                <option value="v3.5-20261108">Tripo HD v3.5 (Latest · up to 5M faces)</option>
+                <option value="Nexus-v2.0-20260801">Tripo Smart Mesh P2 (Clean Quads · Symmetry)</option>
+                <option value="v3.1-20260211">Tripo HD v3.1 (HD + Quads)</option>
+                <option value="Nexus-v1.0-20260214">Tripo Smart Mesh P1 (Fast Game Low-Poly)</option>
+                <option value="v3.0-20250812">Tripo HD v3.0</option>
+                <option value="v2.5-20250123">Tripo HD v2.5</option>
+              </select>
+            </div>
+
+            <div class="grid-2">
+              <div class="field" id="wrap-geo-quality">
+                <span class="field-label" id="t-geo-label">Geometry Quality</span>
+                <select id="gen-geo-quality">
+                  <option value="standard">Standard</option>
+                  <option value="detailed">Detailed (Ultra HD)</option>
+                </select>
+              </div>
+              <div class="field">
+                <span class="field-label">
+                  <span id="t-faces-label">Face Limit</span>
+                  <span id="t-faces-hint" style="font-weight:400;opacity:0.75"></span>
+                </span>
+                <input type="number" id="gen-faces" placeholder="Auto (Native HD)" />
+              </div>
+            </div>
+
+            <div class="toggle-row" id="wrap-quad">
+              <label for="gen-quad" id="t-quad-label">Quad Topology</label>
+              <input type="checkbox" id="gen-quad" />
+            </div>
+            <div class="toggle-row" id="wrap-symmetry" hidden>
+              <label for="gen-symmetry" id="t-symmetry-label">Symmetry (Smart Mesh P2)</label>
+              <input type="checkbox" id="gen-symmetry" />
+            </div>
+            <div class="toggle-row" id="wrap-parts">
+              <label for="gen-parts" id="t-parts-label">Generate Parts (HD, untextured)</label>
+              <input type="checkbox" id="gen-parts" />
+            </div>
+            <div class="field" id="wrap-parts-gran" hidden>
+              <span class="field-label" id="t-parts-gran-label">Part Granularity</span>
+              <select id="gen-parts-gran">
+                <option value="simple">Simple</option>
+                <option value="balanced" selected>Balanced</option>
+                <option value="detailed">Detailed</option>
+              </select>
+            </div>
+
+            <div class="toggle-row" id="wrap-texture-toggle">
+              <label for="gen-texture" id="t-texture-label">Generate Textures</label>
+              <input type="checkbox" id="gen-texture" checked />
+            </div>
+
+            <div id="wrap-texture-opts" style="display:grid;gap:8px">
+              <div class="grid-2">
+                <div class="field" id="wrap-tex-mode">
+                  <span class="field-label" id="t-tex-mode-label">Texture Engine</span>
+                  <select id="gen-tex-mode">
+                    <option value="3.5">Texture 3.5 (Default)</option>
+                    <option value="traditional">Texture 4.0 (2K/4K/8K)</option>
+                    <option value="native">Texture 4.0 Native (Seamless)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <span class="field-label" id="t-tex-res-label">Texture Quality</span>
+                  <select id="gen-tex-res">
+                    <option value="2K">2K (Standard)</option>
+                    <option value="4K" selected>4K (Detailed)</option>
+                    <option value="8K">8K (Extreme)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="grid-2">
+                <div class="toggle-row">
+                  <label for="gen-pbr" id="t-pbr-label">PBR Materials</label>
+                  <input type="checkbox" id="gen-pbr" checked />
+                </div>
+                <div class="toggle-row">
+                  <label for="gen-delight" id="t-delight-label">Delight (Remove Shadows)</label>
+                  <input type="checkbox" id="gen-delight" />
+                </div>
+              </div>
+            </div>
+
+            <omg-button id="btn-generate" variant="primary"></omg-button>
+          </div>
+        </section>
+
+        <!-- TAB 2: EDIT & EXPORT -->
+        <section id="panel-edit" hidden style="display:grid;gap:12px">
+          <div class="card">
+            <div class="card-head">
+              <h3 class="card-title" id="t-target-title">Target 3D Model</h3>
+              <omg-button id="btn-inspect-parts" size="sm" variant="ghost"></omg-button>
+            </div>
+            <div class="field">
+              <span class="field-label" id="t-target-file-label">Project .glb File</span>
+              <select id="edit-file"></select>
+            </div>
+            <div class="field">
+              <span class="field-label" id="t-target-id-label">Or Tripo Studio Cloud Model ID</span>
+              <input type="text" id="edit-model-id" placeholder="UUID (optional, skips re-uploading)" />
+            </div>
+            <div id="edit-parts-box" hidden style="display:grid;gap:6px">
+              <span class="field-label" id="t-detected-parts">Detected Parts (click to select)</span>
+              <div class="chip-list" id="edit-parts-chips"></div>
+            </div>
+          </div>
+
+          <!-- Retexture -->
+          <div class="card">
+            <h3 class="card-title" id="t-retex-title">Retexture (Texture 4.0 / PBR / Delight)</h3>
+            <div class="field">
+              <span class="field-label" id="t-retex-prompt-label">Text Prompt (or choose Reference Image below)</span>
+              <input type="text" id="retex-prompt" placeholder="Cel-shaded anime style with metallic armor trim" />
+            </div>
+            <div class="grid-2">
+              <div class="field">
+                <span class="field-label" id="t-retex-img-label">Reference Image</span>
+                <select id="retex-image"></select>
+              </div>
+              <div class="field">
+                <span class="field-label" id="t-retex-style-label">Style Reference</span>
+                <select id="retex-style"></select>
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="field">
+                <span class="field-label" id="t-retex-mode-label">Texture Engine</span>
+                <select id="retex-mode">
+                  <option value="3.5">Texture 3.5</option>
+                  <option value="traditional">Texture 4.0</option>
+                  <option value="native">Texture 4.0 Native</option>
+                </select>
+              </div>
+              <div class="field">
+                <span class="field-label" id="t-retex-res-label">Quality</span>
+                <select id="retex-res">
+                  <option value="2K">2K</option>
+                  <option value="4K" selected>4K</option>
+                  <option value="8K">8K</option>
+                </select>
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="toggle-row">
+                <label for="retex-pbr" id="t-retex-pbr">Chain PBR</label>
+                <input type="checkbox" id="retex-pbr" checked />
+              </div>
+              <div class="toggle-row">
+                <label for="retex-delight" id="t-retex-delight">Delight</label>
+                <input type="checkbox" id="retex-delight" />
+              </div>
+            </div>
+            <div class="row">
+              <omg-button id="btn-retexture" variant="primary" size="sm"></omg-button>
+              <omg-button id="btn-tex-4k" size="sm"></omg-button>
+              <omg-button id="btn-tex-8k" size="sm"></omg-button>
+              <omg-button id="btn-pbr-only" size="sm"></omg-button>
+              <omg-button id="btn-uv-only" size="sm"></omg-button>
+            </div>
+          </div>
+
+          <!-- Smart Low-Poly & Remesh -->
+          <div class="card">
+            <h3 class="card-title" id="t-retopo-title">Smart Low-Poly &amp; Remesh</h3>
+            <div class="grid-2">
+              <div class="field">
+                <span class="field-label" id="t-lp-ver-label">Smart Low-Poly Version</span>
+                <select id="lp-version">
+                  <option value="P1.0">P1.0 (Default)</option>
+                  <option value="P2.0">P2.0 (Up to 25k Quads)</option>
+                </select>
+              </div>
+              <div class="field">
+                <span class="field-label" id="t-lp-faces-label">Target Faces</span>
+                <input type="number" id="lp-faces" value="4000" min="500" max="50000" />
+              </div>
+            </div>
+            <div class="row">
+              <label class="row"><input type="checkbox" id="lp-quad" /><span id="t-lp-quad">Quad</span></label>
+              <label class="row"><input type="checkbox" id="lp-bake" checked /><span id="t-lp-bake">Bake Normal/Texture</span></label>
+              <label class="row"><input type="checkbox" id="lp-smart-uv" /><span id="t-lp-uv">Smart UV</span></label>
+            </div>
+            <div class="row">
+              <omg-button id="btn-lowpoly" variant="primary" size="sm"></omg-button>
+              <omg-button id="btn-remesh" size="sm"></omg-button>
+            </div>
+          </div>
+
+          <!-- Segment & Complete -->
+          <div class="card">
+            <h3 class="card-title" id="t-seg-title">Parts: Segment &amp; Complete</h3>
+            <div class="row">
+              <select id="seg-gran" style="flex:1">
+                <option value="simple">Simple</option>
+                <option value="balanced" selected>Balanced</option>
+                <option value="detailed">Detailed</option>
+              </select>
+              <omg-button id="btn-segment" size="sm"></omg-button>
+              <omg-button id="btn-complete" size="sm"></omg-button>
+            </div>
+          </div>
+
+          <!-- 6-Format Export -->
+          <div class="card">
+            <h3 class="card-title" id="t-exp-title">Multi-Format Export</h3>
+            <div class="grid-2">
+              <div class="field">
+                <span class="field-label" id="t-exp-fmt-label">Format</span>
+                <select id="exp-format">
+                  <option value="glb">GLB (Three.js / Godot / Web)</option>
+                  <option value="fbx">FBX (Unity / Unreal / Blender)</option>
+                  <option value="obj">OBJ (Mesh + MTL/Textures)</option>
+                  <option value="usdz">USDZ (Apple / AR)</option>
+                  <option value="stl">STL (3D Print)</option>
+                  <option value="3mf">3MF (3D Print Color)</option>
+                </select>
+              </div>
+              <div class="field">
+                <span class="field-label" id="t-exp-tex-label">Texture Size</span>
+                <select id="exp-tex-size">
+                  <option value="">Default</option>
+                  <option value="512">512</option>
+                  <option value="1024">1024</option>
+                  <option value="2048">2048</option>
+                  <option value="4096">4096</option>
+                  <option value="8192">8192</option>
+                </select>
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="field" id="wrap-exp-fbx" hidden>
+                <span class="field-label" id="t-exp-fbx-label">FBX Preset</span>
+                <select id="exp-fbx-preset">
+                  <option value="blender">Blender</option>
+                  <option value="mixamo">Mixamo</option>
+                  <option value="3dsmax">3ds Max</option>
+                </select>
+              </div>
+              <div class="field">
+                <span class="field-label" id="t-exp-orient-label">Orientation</span>
+                <select id="exp-orient">
+                  <option value="">Default</option>
+                  <option value="+y">+Y</option>
+                  <option value="-y">-Y</option>
+                  <option value="+z">+Z</option>
+                  <option value="-z">-Z</option>
+                  <option value="+x">+X</option>
+                  <option value="-x">-X</option>
+                </select>
+              </div>
+            </div>
+            <div class="row">
+              <label class="row"><input type="checkbox" id="exp-pack-uv" /><span id="t-exp-uv">Pack UV</span></label>
+              <omg-button id="btn-export" variant="primary" size="sm"></omg-button>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 3: RIG & MOTION -->
+        <section id="panel-rig" hidden style="display:grid;gap:12px">
+          <div class="card">
+            <h3 class="card-title" id="t-rig-title">Auto-Rig</h3>
+            <div class="grid-2">
+              <div class="field">
+                <span class="field-label" id="t-rig-topo-label">Topology</span>
+                <select id="rig-topology">
+                  <option value="biped">Biped (Humanoid)</option>
+                  <option value="quadruped">Quadruped</option>
+                  <option value="hexapod">Hexapod</option>
+                  <option value="octopod">Octopod</option>
+                  <option value="avian">Avian</option>
+                  <option value="serpentine">Serpentine</option>
+                  <option value="aquatic">Aquatic</option>
+                  <option value="others">Others</option>
+                </select>
+              </div>
+              <div class="field">
+                <span class="field-label" id="t-rig-spec-label">Skeleton Spec</span>
+                <select id="rig-spec">
+                  <option value="tripo">Tripo</option>
+                  <option value="mixamo">Mixamo</option>
+                  <option value="unity">Unity</option>
+                  <option value="unreal">Unreal</option>
+                  <option value="vrm">VRM</option>
+                  <option value="actorcore">ActorCore</option>
+                </select>
+              </div>
+            </div>
+            <p class="muted" id="t-rig-source-hint"></p>
+            <div class="row">
+              <omg-button id="btn-rig-only" size="sm"></omg-button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3 class="card-title" id="t-presets-title">Official Motion Presets (max 5)</h3>
+              <omg-button id="btn-load-presets" size="sm" variant="ghost"></omg-button>
+            </div>
+            <input type="text" id="preset-search" placeholder="Search idle, walk, run, dance…" />
+            <div class="preset-box">
+              <div class="chip-list" id="preset-chips"></div>
+            </div>
+            <div class="row">
+              <omg-button id="btn-apply-presets" variant="primary" size="sm"></omg-button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3 class="card-title" id="t-t2m-title">Text-to-Motion (Custom Animation)</h3>
+              <omg-button id="btn-add-segment" size="sm" variant="ghost">+ Segment</omg-button>
+            </div>
+            <div id="motion-segments" style="display:grid;gap:6px"></div>
+            <div class="row">
+              <omg-button id="btn-run-motion" variant="primary" size="sm"></omg-button>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 4: MY STUDIO (CLOUD ASSETS & TASKS) -->
+        <section id="panel-library" hidden style="display:grid;gap:12px">
+          <div class="card">
+            <div class="card-head">
+              <h3 class="card-title" id="t-cloud-title">Tripo Studio Cloud Models</h3>
+              <omg-button id="btn-load-assets" size="sm" variant="ghost"></omg-button>
+            </div>
+            <p class="muted" id="t-cloud-desc"></p>
+            <div class="asset-grid" id="cloud-assets"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3 class="card-title" id="t-tasks-title">Active Tasks</h3>
+              <omg-button id="btn-load-tasks" size="sm" variant="ghost"></omg-button>
+            </div>
+            <div class="asset-grid" id="cloud-tasks"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3 class="card-title" id="t-account-title">Account</h3>
+              <omg-button id="btn-auth-logout" size="sm" variant="danger" hidden></omg-button>
+            </div>
+            <p class="muted" id="t-account-summary"></p>
+          </div>
+        </section>
+      </main>
+
+      <footer class="studio-footer">
+        <div class="progress-banner" id="progress-box" hidden>
+          <div class="card-head">
+            <span id="progress-text" style="font-size:12px;font-weight:500">Working…</span>
+          </div>
+          <div class="progress-bar"><span id="progress-fill"></span></div>
+        </div>
+        <div id="result-bar" class="row" hidden>
+          <span id="result-label" style="flex:1;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>
+          <omg-button id="btn-add-canvas" variant="primary" size="sm"></omg-button>
+          <omg-button id="btn-send-edit" size="sm"></omg-button>
+          <omg-button id="btn-send-rig" size="sm"></omg-button>
+        </div>
+        <omg-notice id="studio-notice" hidden></omg-notice>
+      </footer>
+    </div>
+
+    <input type="file" id="hidden-file-input" accept="image/png,image/jpeg,image/webp" hidden />
+  </body>
+</html>

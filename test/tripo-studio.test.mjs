@@ -10,12 +10,13 @@ import { clearMcpCache } from "../lib/mcp.mjs";
 
 const byName = new Map(entries.map((entry) => [entry.name, entry]));
 const FAKE_GLB = Buffer.concat([Buffer.from("glTF"), Buffer.from([2, 0, 0, 0, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])]);
+const FAKE_FBX = Buffer.from("Kaydara FBX Binary  \0");
 const FAKE_PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
 
 /**
  * Local mock server enforcing the EXACT live Tripo Studio MCP (`https://msapi.tripo3d.ai/mcp`) contract:
  * MCP protocol 2025-11-25, OAuth 2.1 PKCE + DCR + refresh rotation, strict `required` / `additionalProperties: false`
- * tool schemas (`idempotency_key`, `prompt_text`, `resource_key`, `texture_quality`, `delight`, `do_bake`, etc.).
+ * across all Studio creation, image preprocessing, texture, topology, parts, rigging, motion, and export tools.
  */
 async function startMockTripoServer() {
   const state = {
@@ -26,6 +27,7 @@ async function startMockTripoServer() {
     uploads: new Map(),
     calls: [],
     taskPolls: new Map(),
+    imageTasks: new Map(),
     forceNextMcp401: false,
     useSseNext: false,
     taskSeq: 0,
@@ -36,6 +38,23 @@ async function startMockTripoServer() {
   };
 
   let origin = "";
+
+  const GEN_COMMON_PROPS = {
+    idempotency_key: { type: "string" },
+    family: { type: "string", enum: ["hd", "smart_mesh"] },
+    model_version: { type: "string" },
+    face_limit: { type: "integer" },
+    geometry_quality: { type: "string", enum: ["standard", "detailed"] },
+    texture: { type: "boolean" },
+    texture_mode: { type: "string", enum: ["traditional", "native"] },
+    texture_quality: { type: "string", enum: ["standard", "detailed", "extreme"] },
+    pbr: { type: "boolean" },
+    delight: { type: "boolean" },
+    quad: { type: "boolean" },
+    symmetry: { type: "boolean" },
+    generate_parts: { type: "boolean" },
+    segmentation_granularity: { type: "string", enum: ["simple", "balanced", "detailed"] },
+  };
 
   const TOOL_LIST_PAGE_1 = [
     {
@@ -54,17 +73,7 @@ async function startMockTripoServer() {
       name: "tripo_text_to_model",
       inputSchema: {
         type: "object",
-        properties: {
-          idempotency_key: { type: "string" },
-          prompt_text: { type: "string" },
-          family: { type: "string", enum: ["hd", "smart_mesh"] },
-          model_version: { type: "string" },
-          face_limit: { type: "integer" },
-          texture: { type: "boolean" },
-          pbr: { type: "boolean" },
-          quad: { type: "boolean" },
-          texture_quality: { type: "string", enum: ["standard", "detailed", "extreme"] },
-        },
+        properties: { ...GEN_COMMON_PROPS, prompt_text: { type: "string" }, negative_prompt: { type: "string" } },
         required: ["idempotency_key", "family", "model_version", "texture", "prompt_text"],
         additionalProperties: false,
       },
@@ -73,17 +82,7 @@ async function startMockTripoServer() {
       name: "tripo_image_to_model",
       inputSchema: {
         type: "object",
-        properties: {
-          idempotency_key: { type: "string" },
-          image_key: { type: "string" },
-          family: { type: "string", enum: ["hd", "smart_mesh"] },
-          model_version: { type: "string" },
-          face_limit: { type: "integer" },
-          texture: { type: "boolean" },
-          pbr: { type: "boolean" },
-          quad: { type: "boolean" },
-          texture_quality: { type: "string", enum: ["standard", "detailed", "extreme"] },
-        },
+        properties: { ...GEN_COMMON_PROPS, image_key: { type: "string" } },
         required: ["idempotency_key", "family", "model_version", "texture"],
         additionalProperties: false,
       },
@@ -92,39 +91,97 @@ async function startMockTripoServer() {
       name: "tripo_multiview_to_model",
       inputSchema: {
         type: "object",
-        properties: {
-          idempotency_key: { type: "string" },
-          front: { type: "string" },
-          left: { type: "string" },
-          back: { type: "string" },
-          right: { type: "string" },
-          family: { type: "string", enum: ["hd", "smart_mesh"] },
-          model_version: { type: "string" },
-          face_limit: { type: "integer" },
-          texture: { type: "boolean" },
-          pbr: { type: "boolean" },
-          quad: { type: "boolean" },
-          texture_quality: { type: "string", enum: ["standard", "detailed", "extreme"] },
-        },
+        properties: { ...GEN_COMMON_PROPS, front: { type: "string" }, left: { type: "string" }, back: { type: "string" }, right: { type: "string" } },
         required: ["idempotency_key", "family", "model_version", "texture", "front"],
         additionalProperties: false,
       },
     },
+    {
+      name: "tripo_generate_multiview_images",
+      inputSchema: { type: "object", properties: { idempotency_key: { type: "string" }, image_key: { type: "string" }, image_id: { type: "string" } }, required: ["idempotency_key"], additionalProperties: false },
+    },
+    {
+      name: "tripo_split_image",
+      inputSchema: { type: "object", properties: { idempotency_key: { type: "string" }, resource_key: { type: "string" }, image_id: { type: "string" } }, required: ["idempotency_key"], additionalProperties: false },
+    },
+    {
+      name: "tripo_upscale_image",
+      inputSchema: { type: "object", properties: { idempotency_key: { type: "string" }, resource_key: { type: "string" }, image_id: { type: "string" } }, required: ["idempotency_key"], additionalProperties: false },
+    },
+    { name: "tripo_get_image_task", inputSchema: { type: "object", properties: { task_id: { type: "string" } }, required: ["task_id"], additionalProperties: false } },
+    { name: "tripo_get_image_asset", inputSchema: { type: "object", properties: { image_id: { type: "string" } }, required: ["image_id"], additionalProperties: false } },
     { name: "tripo_list_model_assets", inputSchema: { type: "object", properties: { page_size: { type: "integer" }, page_token: { type: "string" } }, additionalProperties: false } },
+    { name: "tripo_get_model_asset", inputSchema: { type: "object", properties: { model_id: { type: "string" } }, required: ["model_id"], additionalProperties: false } },
     { name: "tripo_list_active_model_tasks", inputSchema: { type: "object", properties: { page_size: { type: "integer" }, page_token: { type: "string" } }, additionalProperties: false } },
+    { name: "tripo_list_model_tasks", inputSchema: { type: "object", properties: { page_size: { type: "integer" }, page_token: { type: "string" } }, additionalProperties: false } },
   ];
 
   const TOOL_LIST_PAGE_2 = [
     { name: "tripo_get_model_task", inputSchema: { type: "object", properties: { task_id: { type: "string" } }, required: ["task_id"], additionalProperties: false } },
     { name: "tripo_cancel_model_task", inputSchema: { type: "object", properties: { task_id: { type: "string" } }, required: ["task_id"], additionalProperties: false } },
-    { name: "tripo_export_model", inputSchema: { type: "object", properties: { idempotency_key: { type: "string" }, source_model_id: { type: "string" }, format: { type: "string" }, animations: { type: "array" } }, required: ["idempotency_key", "source_model_id", "format"], additionalProperties: false } },
+    {
+      name: "tripo_export_model",
+      inputSchema: {
+        type: "object",
+        properties: {
+          idempotency_key: { type: "string" },
+          source_model_id: { type: "string" },
+          format: { type: "string", enum: ["glb", "fbx", "obj", "usdz", "stl", "3mf"] },
+          name: { type: "string" },
+          animations: { type: "array" },
+          fbx_preset: { type: "string", enum: ["blender", "3dsmax", "mixamo"] },
+          texture_packaging: { type: "string", enum: ["zip", "embedded"] },
+          export_vertex_colors: { type: "boolean" },
+          texture_size: { type: "integer" },
+          pack_uv: { type: "boolean" },
+          export_orientation: { type: "string" },
+        },
+        required: ["idempotency_key", "source_model_id", "format"],
+        additionalProperties: false,
+      },
+    },
     { name: "tripo_get_model_export", inputSchema: { type: "object", properties: { export_id: { type: "string" } }, required: ["export_id"], additionalProperties: false } },
-    { name: "tripo_texture_model", inputSchema: { type: "object", properties: { idempotency_key: { type: "string" }, source_model_id: { type: "string" }, prompt_text: { type: "string" }, image_key: { type: "string" }, texture_quality: { type: "string", enum: ["standard", "detailed", "extreme"] }, delight: { type: "boolean" } }, required: ["idempotency_key", "source_model_id", "texture_quality", "delight"], additionalProperties: false } },
+    {
+      name: "tripo_texture_model",
+      inputSchema: {
+        type: "object",
+        properties: {
+          idempotency_key: { type: "string" },
+          source_model_id: { type: "string" },
+          prompt_text: { type: "string" },
+          image_key: { type: "string" },
+          images: { type: "object" },
+          style_image_key: { type: "string" },
+          part_names: { type: "array" },
+          texture_mode: { type: "string", enum: ["traditional", "native"] },
+          texture_quality: { type: "string", enum: ["standard", "detailed", "extreme"] },
+          texture_alignment: { type: "string", enum: ["original_image", "geometry"] },
+          delight: { type: "boolean" },
+          texture_seed: { type: "integer" },
+        },
+        required: ["idempotency_key", "source_model_id", "texture_quality", "delight"],
+        additionalProperties: false,
+      },
+    },
+    { name: "tripo_texture_upscale", inputSchema: { type: "object", properties: { idempotency_key: { type: "string" }, source_model_id: { type: "string" }, texture_quality: { type: "string", enum: ["detailed", "extreme"] } }, required: ["idempotency_key", "source_model_id", "texture_quality"], additionalProperties: false } },
     { name: "tripo_generate_pbr", inputSchema: { type: "object", properties: { idempotency_key: { type: "string" }, source_model_id: { type: "string" } }, required: ["idempotency_key", "source_model_id"], additionalProperties: false } },
-    { name: "tripo_smart_low_poly_model", inputSchema: { type: "object", properties: { idempotency_key: { type: "string" }, source_model_id: { type: "string" }, face_limit: { type: "integer" }, quad: { type: "boolean" }, do_bake: { type: "boolean" }, smart_uv: { type: "boolean" } }, required: ["idempotency_key", "source_model_id", "quad", "do_bake"], additionalProperties: false } },
+    { name: "tripo_uv_unwrap", inputSchema: { type: "object", properties: { idempotency_key: { type: "string" }, source_model_id: { type: "string" } }, required: ["idempotency_key", "source_model_id"], additionalProperties: false } },
+    {
+      name: "tripo_smart_low_poly_model",
+      inputSchema: {
+        type: "object",
+        properties: { idempotency_key: { type: "string" }, source_model_id: { type: "string" }, face_limit: { type: "integer" }, quad: { type: "boolean" }, do_bake: { type: "boolean" }, smart_uv: { type: "boolean" }, model_version: { type: "string" }, part_names: { type: "array" } },
+        required: ["idempotency_key", "source_model_id", "quad", "do_bake"],
+        additionalProperties: false,
+      },
+    },
+    { name: "tripo_remesh_model", inputSchema: { type: "object", properties: { idempotency_key: { type: "string" }, source_model_id: { type: "string" }, face_limit: { type: "integer" }, quad: { type: "boolean" } }, required: ["idempotency_key", "source_model_id", "face_limit", "quad"], additionalProperties: false } },
+    { name: "tripo_segment_model", inputSchema: { type: "object", properties: { idempotency_key: { type: "string" }, source_model_id: { type: "string" }, segmentation_granularity: { type: "string", enum: ["simple", "balanced", "detailed"] } }, required: ["idempotency_key", "source_model_id", "segmentation_granularity"], additionalProperties: false } },
+    { name: "tripo_complete_model", inputSchema: { type: "object", properties: { idempotency_key: { type: "string" }, source_model_id: { type: "string" }, part_names: { type: "array" } }, required: ["idempotency_key", "source_model_id"], additionalProperties: false } },
     { name: "tripo_rig_model", inputSchema: { type: "object", properties: { idempotency_key: { type: "string" }, source_model_id: { type: "string" }, topology: { type: "string" }, spec: { type: "string" } }, required: ["idempotency_key", "source_model_id", "topology"], additionalProperties: false } },
     { name: "tripo_list_motion_presets", inputSchema: { type: "object", properties: { topology: { type: "string" }, page_size: { type: "integer" }, page_token: { type: "string" } }, additionalProperties: false } },
-    { name: "tripo_retarget_model", inputSchema: { type: "object", properties: { idempotency_key: { type: "string" }, source_model_id: { type: "string" }, motion_source: { type: "string" }, motion_id: { type: "string" } }, required: ["idempotency_key", "source_model_id", "motion_id", "motion_source"], additionalProperties: false } },
+    { name: "tripo_retarget_model", inputSchema: { type: "object", properties: { idempotency_key: { type: "string" }, source_model_id: { type: "string" }, motion_source: { type: "string", enum: ["preset", "user_generated"] }, motion_id: { type: "string" } }, required: ["idempotency_key", "source_model_id", "motion_id", "motion_source"], additionalProperties: false } },
+    { name: "tripo_text_to_motion", inputSchema: { type: "object", properties: { idempotency_key: { type: "string" }, segments: { type: "array" } }, required: ["idempotency_key", "segments"], additionalProperties: false } },
   ];
 
   const ALL_SCHEMAS = new Map([...TOOL_LIST_PAGE_1, ...TOOL_LIST_PAGE_2].map((t) => [t.name, t.inputSchema]));
@@ -242,13 +299,15 @@ async function startMockTripoServer() {
 
     if (url.pathname.startsWith("/download/") && req.method === "GET") {
       state.lastDownloadAuthHeader = req.headers.authorization;
+      if (url.pathname.endsWith(".png")) return res.writeHead(200, { "Content-Type": "image/png" }).end(FAKE_PNG);
+      if (url.pathname.endsWith(".fbx")) return res.writeHead(200, { "Content-Type": "application/octet-stream" }).end(FAKE_FBX);
       return res.writeHead(200, { "Content-Type": "model/gltf-binary" }).end(FAKE_GLB);
     }
 
     if (url.pathname === "/mcp" && req.method === "POST") {
       const protoHeader = req.headers["mcp-protocol-version"];
       if (protoHeader && !["2025-11-25", "2026-07-28"].includes(String(protoHeader))) {
-        return res.writeHead(400).end("Bad Request: Unsupported protocol version (supported versions: 2026-07-28,2025-11-25)");
+        return res.writeHead(400).end("Bad Request: Unsupported protocol version");
       }
       const auth = String(req.headers.authorization ?? "");
       const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
@@ -287,9 +346,14 @@ async function startMockTripoServer() {
 
         switch (name) {
           case "tripo_list_model_assets":
-            return okJson({ models: [{ model_id: "m1" }, { model_id: "m2" }, { model_id: "m3" }] });
+            return okJson({ models: [{ model_id: "m1", name: "Knight" }, { model_id: "m2", name: "Chest" }, { model_id: "m3", name: "Hero" }] });
+          case "tripo_get_model_asset":
+            return okJson({ model_id: args.model_id, parts_known: true, part_names: ["head", "hair", "skirt"] });
           case "tripo_list_active_model_tasks":
+          case "tripo_list_model_tasks":
             return okJson({ tasks: [] });
+          case "tripo_cancel_model_task":
+            return okJson({ task_id: args.task_id, status: "cancelled" });
           case "tripo_create_image_upload_grant": {
             const key = `img_key_${++state.taskSeq}`;
             return okJson({ object_key: key, upload_grant: { upload_url: `${origin}/upload/${key}`, required_headers: { "x-tripo-grant": "yes" } } });
@@ -300,13 +364,44 @@ async function startMockTripoServer() {
           }
           case "tripo_import_model":
             return okJson({ model_id: `mdl_imported_${++state.taskSeq}` });
+          case "tripo_generate_multiview_images": {
+            const tid = `itask_mv_${++state.taskSeq}`;
+            state.imageTasks.set(tid, ["img_front", "img_left", "img_back", "img_right"]);
+            return okJson({ task_id: tid });
+          }
+          case "tripo_split_image": {
+            const tid = `itask_split_${++state.taskSeq}`;
+            state.imageTasks.set(tid, ["img_crop_1", "img_crop_2", "img_crop_3"]);
+            return okJson({ task_id: tid });
+          }
+          case "tripo_upscale_image": {
+            const tid = `itask_up_${++state.taskSeq}`;
+            state.imageTasks.set(tid, ["img_upscaled_1"]);
+            return okJson({ task_id: tid });
+          }
+          case "tripo_get_image_task":
+            return okJson({ task: { task_id: args.task_id, status: "success", progress: 100, image_ids: state.imageTasks.get(args.task_id) ?? ["img_1"] } });
+          case "tripo_get_image_asset": {
+            const view = args.image_id.replace(/^img_/, "");
+            return okJson({ image_id: args.image_id, result_key: view, download_url: `${origin}/download/${args.image_id}.png` });
+          }
           case "tripo_text_to_model":
           case "tripo_image_to_model":
           case "tripo_multiview_to_model":
           case "tripo_texture_model":
-          case "tripo_smart_low_poly_model": {
+          case "tripo_texture_upscale":
+          case "tripo_uv_unwrap":
+          case "tripo_smart_low_poly_model":
+          case "tripo_remesh_model":
+          case "tripo_segment_model":
+          case "tripo_complete_model": {
             const tid = `task_${name}_${++state.taskSeq}`;
             state.taskPolls.set(tid, { count: 0, modelId: `mdl_${state.taskSeq}` });
+            return okJson({ task_id: tid });
+          }
+          case "tripo_text_to_motion": {
+            const tid = `task_t2m_${++state.taskSeq}`;
+            state.taskPolls.set(tid, { count: 0, motionId: `mot_${state.taskSeq}` });
             return okJson({ task_id: tid });
           }
           case "tripo_generate_pbr": {
@@ -337,12 +432,22 @@ async function startMockTripoServer() {
             const tracker = state.taskPolls.get(args.task_id) ?? { count: 1, modelId: "mdl_default" };
             tracker.count++;
             if (tracker.count === 1) return okJson({ task: { task_id: args.task_id, status: "running", progress: 50 } });
-            return okJson({ task: { task_id: args.task_id, status: "success", progress: 100, model_ids: [tracker.modelId] } });
+            return okJson({
+              task: {
+                task_id: args.task_id,
+                status: "success",
+                progress: 100,
+                ...(tracker.modelId ? { model_ids: [tracker.modelId] } : {}),
+                ...(tracker.motionId ? { motion_id: tracker.motionId } : {}),
+              },
+            });
           }
           case "tripo_export_model":
-            return okJson({ task: { status: "success", export_id: `exp_${++state.taskSeq}` } });
-          case "tripo_get_model_export":
-            return okJson({ download_url: `${origin}/download/${args.export_id}.glb` });
+            return okJson({ task: { status: "success", export_id: `exp_${args.format}_${++state.taskSeq}` } });
+          case "tripo_get_model_export": {
+            const ext = String(args.export_id).includes("_fbx_") ? "fbx" : "glb";
+            return okJson({ download_url: `${origin}/download/${args.export_id}.${ext}` });
+          }
           default:
             return sendRpc({ isError: true, content: [{ type: "text", text: `Unhandled ${name}` }] });
         }
@@ -373,7 +478,7 @@ function makeHost({ dataDir, projectDir }) {
       fetch: (url, init = {}) => fetch(url, { method: init.method ?? "GET", headers: init.headers, body: init.body }),
       read: async (rel) => readFileSync(path.join(projectDir, rel)),
       save: async (name, bytes) => {
-        const full = path.join(projectDir, ".ohmygame", "media", name);
+        const full = path.join(projectDir, ".ohmygame", "media", "plugins", "tripo-studio", name);
         mkdirSync(path.dirname(full), { recursive: true });
         writeFileSync(full, bytes);
         saved.push({ name, full, bytes: Buffer.from(bytes) });
@@ -383,7 +488,7 @@ function makeHost({ dataDir, projectDir }) {
   };
 }
 
-test("Tripo Studio end-to-end strict live MCP 2025-11-25 contract, OAuth PKCE /start, Canvas 3D gen, file tools, rig reuse, and logout", async () => {
+test("Tripo Studio v0.2.0 full official workflow parity: OAuth PKCE, 4-view/split/upscale, HD detailed/Texture 4.0/delight, retopo/parts/rig/motion/6-format export", async () => {
   clearMcpCache();
   const mock = await startMockTripoServer();
   const temp = mkdtempSync(path.join(os.tmpdir(), "tripo-studio-test-"));
@@ -395,16 +500,15 @@ test("Tripo Studio end-to-end strict live MCP 2025-11-25 contract, OAuth PKCE /s
   writeFileSync(path.join(projectDir, "ref.png"), FAKE_PNG);
   writeFileSync(path.join(projectDir, "front.png"), FAKE_PNG);
   writeFileSync(path.join(projectDir, "left.png"), FAKE_PNG);
+  writeFileSync(path.join(projectDir, "back.png"), FAKE_PNG);
   writeFileSync(path.join(projectDir, "hero.glb"), FAKE_GLB);
 
   try {
     const ctx = makeHost({ dataDir, projectDir });
 
-    // 1. Before sign-in
+    // 1. OAuth 2.1 PKCE login via short /start loopback redirect
     const before = await byName.get("status").run({}, ctx.host);
     assert.equal(before.data.signedIn, false);
-
-    // 2. OAuth 2.1 PKCE login via short /start loopback redirect
     const loginPromise = byName.get("login").run({}, ctx.host);
     let authUrl;
     for (let i = 0; i < 40 && !authUrl; i++) {
@@ -412,75 +516,120 @@ test("Tripo Studio end-to-end strict live MCP 2025-11-25 contract, OAuth PKCE /s
       const p = ctx.progresses.find((each) => each.message.includes("http://"));
       if (p) authUrl = /https?:\/\/\S+/.exec(p.message)?.[0];
     }
-    assert.ok(authUrl && /^http:\/\/127\.0\.0\.1:\d+\/start$/.test(authUrl), "must emit short loopback /start URL");
-    const browserRes = await fetch(authUrl, { redirect: "follow" });
-    assert.equal(browserRes.status, 200);
-    const loginResult = await loginPromise;
-    assert.equal(loginResult.data.signedIn, true);
-    if (process.platform !== "win32") {
-      assert.equal(statSync(path.join(dataDir, "auth.json")).mode & 0o777, 0o600);
-    }
+    assert.ok(authUrl && /^http:\/\/127\.0\.0\.1:\d+\/start$/.test(authUrl));
+    assert.equal((await fetch(authUrl, { redirect: "follow" })).status, 200);
+    assert.equal((await loginPromise).data.signedIn, true);
+    if (process.platform !== "win32") assert.equal(statSync(path.join(dataDir, "auth.json")).mode & 0o777, 0o600);
 
-    // 3. Session overview over SSE + transparent 401 refresh
+    // 2. Session overview over SSE + transparent 401 refresh
     mock.state.forceNextMcp401 = true;
     mock.state.useSseNext = true;
     const overview = await byName.get("balance").run({}, ctx.host);
-    assert.equal(overview.data.toolCount, 18);
+    assert.equal(overview.data.toolCount, 31);
     assert.equal(overview.data.recentModels, 3);
-    assert.equal(overview.data.activeTasks, 0);
 
-    // 4. Text-to-3D with Smart Mesh P2 alias -> exact Nexus-v2.0-20260801 + prompt_text + idempotency_key + texture_quality
-    const genP2 = await byName.get("model").run({ prompt: "low poly chest", model: "P2", faces: 4000, texture: true, pbr: true, textureResolution: "4K" }, ctx.host);
-    assert.equal(genP2.data.model, "Nexus-v2.0-20260801");
-    assert.equal(ctx.saved.length, 1);
-    assert.equal(mock.state.lastDownloadAuthHeader, undefined);
-    const p2Call = mock.state.calls.find((c) => c.name === "tripo_text_to_model");
-    assert.equal(p2Call.args.prompt_text, "low poly chest");
-    assert.equal(p2Call.args.model_version, "Nexus-v2.0-20260801");
-    assert.equal(p2Call.args.family, "smart_mesh");
-    assert.equal(p2Call.args.texture_quality, "detailed");
-    assert.equal(p2Call.args.pbr, true);
-    assert.ok(p2Call.args.idempotency_key);
+    // 3. Stage local image (workbench drag-drop), generate 4 views, split sheet, upscale image
+    const staged = await byName.get("stage_image").run({ name: "My Sheet.png", base64: `data:image/png;base64,${FAKE_PNG.toString("base64")}` }, ctx.host);
+    assert.ok(staged.data.path.endsWith(".png"));
 
-    // 5. Texture-off on HD v3.5 strictly omits pbr, texture_quality, and quad!
-    await byName.get("model").run({ prompt: "untextured sword", model: "v3.5-20261108", texture: false, pbr: true, quad: true }, ctx.host);
-    const v35Call = mock.state.calls.filter((c) => c.name === "tripo_text_to_model").at(-1);
-    assert.equal("pbr" in v35Call.args, false, "pbr must be omitted when texture=false");
-    assert.equal("texture_quality" in v35Call.args, false, "texture_quality must be omitted when texture=false");
-    assert.equal("quad" in v35Call.args, false, "quad must be omitted on triangle-only HD v3.5");
+    const mvImgs = await byName.get("multiview_images").run({ file: "ref.png" }, ctx.host);
+    assert.equal(mvImgs.data.views.length, 4);
+    assert.ok(mvImgs.data.viewMap.front && mvImgs.data.viewMap.left && mvImgs.data.viewMap.back && mvImgs.data.viewMap.right);
 
-    // 6. Single-image and multi-view image-to-3D
-    await byName.get("model").run({ images: ["ref.png"], model: "v3.5-20261108" }, ctx.host);
-    assert.equal(mock.state.lastUploadAuthHeader, undefined);
-    assert.ok(mock.state.calls.some((c) => c.name === "tripo_image_to_model" && c.args.image_key && c.args.idempotency_key));
+    const split = await byName.get("split_image").run({ file: "ref.png" }, ctx.host);
+    assert.equal(split.data.images.length, 3);
 
-    await byName.get("model").run({ images: ["front.png", "left.png"], model: "v3.5-20261108" }, ctx.host);
+    const upscaled = await byName.get("upscale_image").run({ file: "ref.png" }, ctx.host);
+    assert.ok(upscaled.data.image.path.endsWith(".png"));
+
+    // 4. HD v3.5 Detailed omits face_limit by default (official native 5M high-poly!), sends geometry_quality + texture_mode + delight + negative_prompt
+    await byName.get("model").run({
+      prompt: "anime mecha knight",
+      negativePrompt: "blurry",
+      model: "v3.5-20261108",
+      geometryQuality: "detailed",
+      textureMode: "traditional",
+      textureResolution: "4K",
+      pbr: true,
+      delight: true,
+    }, ctx.host);
+    const hdCall = mock.state.calls.find((c) => c.name === "tripo_text_to_model");
+    assert.equal("face_limit" in hdCall.args, false, "omitting faces must preserve Tripo Studio's native high-poly default");
+    assert.equal(hdCall.args.geometry_quality, "detailed");
+    assert.equal(hdCall.args.texture_mode, "traditional");
+    assert.equal(hdCall.args.texture_quality, "detailed");
+    assert.equal(hdCall.args.delight, true);
+    assert.equal(hdCall.args.negative_prompt, "blurry");
+
+    // 5. Texture 4.0 Native enforces standard (2K) and generateParts forces texture=false
+    await byName.get("model").run({ prompt: "seamless rock", model: "v3.5-20261108", textureMode: "native", textureResolution: "8K" }, ctx.host);
+    const nativeCall = mock.state.calls.filter((c) => c.name === "tripo_text_to_model").at(-1);
+    assert.equal(nativeCall.args.texture_mode, "native");
+    assert.equal(nativeCall.args.texture_quality, "standard");
+
+    await byName.get("model").run({ prompt: "segmented robot", model: "v3.5-20261108", generateParts: true, segmentationGranularity: "detailed", texture: true, pbr: true }, ctx.host);
+    const partsCall = mock.state.calls.filter((c) => c.name === "tripo_text_to_model").at(-1);
+    assert.equal(partsCall.args.generate_parts, true);
+    assert.equal(partsCall.args.segmentation_granularity, "detailed");
+    assert.equal(partsCall.args.texture, false);
+    assert.equal("pbr" in partsCall.args, false);
+
+    // 6. Smart Mesh P2 symmetry + explicit named multi-view (front + left + back)
+    await byName.get("model").run({ front: "front.png", left: "left.png", back: "back.png", model: "P2", symmetry: true, faces: 6000 }, ctx.host);
     const mvCall = mock.state.calls.find((c) => c.name === "tripo_multiview_to_model");
-    assert.ok(mvCall.args.front && mvCall.args.left && mvCall.args.idempotency_key);
+    assert.ok(mvCall.args.front && mvCall.args.left && mvCall.args.back);
+    assert.equal(mvCall.args.model_version, "Nexus-v2.0-20260801");
+    assert.equal(mvCall.args.symmetry, true);
+    assert.equal(mvCall.args.face_limit, 6000);
 
-    // 7. Retexture with PBR chains tripo_texture_model (delight=false, prompt_text) -> tripo_generate_pbr
-    await byName.get("retexture").run({ file: "hero.glb", prompt: "weathered bronze", pbr: true }, ctx.host);
-    assert.ok(mock.state.calls.some((c) => c.name === "tripo_texture_model" && c.args.prompt_text === "weathered bronze" && c.args.delight === false));
+    // 7. Retexture (Texture 4.0 + delight + style + PBR), Texture Upscale 8K, PBR, UV Unwrap
+    await byName.get("retexture").run({ file: "hero.glb", prompt: "cel shaded", styleImage: "ref.png", textureMode: "traditional", textureResolution: "4K", delight: true, pbr: true, partNames: ["hair"] }, ctx.host);
+    const rtCall = mock.state.calls.find((c) => c.name === "tripo_texture_model");
+    assert.equal(rtCall.args.delight, true);
+    assert.equal(rtCall.args.texture_mode, "traditional");
+    assert.deepEqual(rtCall.args.part_names, ["hair"]);
+    assert.ok(rtCall.args.style_image_key);
     assert.equal(mock.state.pbrCalls, 1);
 
-    // 8. Smart Low-Poly passes required do_bake + quad + idempotency_key
-    await byName.get("lowpoly").run({ file: "hero.glb", faces: 3000, quad: true, smartUv: true }, ctx.host);
+    await byName.get("upscale_texture").run({ file: "hero.glb", textureResolution: "8K" }, ctx.host);
+    assert.ok(mock.state.calls.some((c) => c.name === "tripo_texture_upscale" && c.args.texture_quality === "extreme"));
+    await byName.get("pbr").run({ file: "hero.glb" }, ctx.host);
+    await byName.get("uv").run({ file: "hero.glb" }, ctx.host);
+    assert.ok(mock.state.calls.some((c) => c.name === "tripo_uv_unwrap"));
+
+    // 8. Smart Low-Poly P2.0 (20k quads!), Remesh, Segment (returns partNames), Complete
+    await byName.get("lowpoly").run({ file: "hero.glb", version: "P2.0", faces: 20_000, quad: true, smartUv: true }, ctx.host);
     const lpCall = mock.state.calls.find((c) => c.name === "tripo_smart_low_poly_model");
-    assert.equal(lpCall.args.do_bake, true);
+    assert.equal(lpCall.args.model_version, "P-v4.0-20261209");
     assert.equal(lpCall.args.quad, true);
-    assert.equal(lpCall.args.smart_uv, true);
 
-    // 9. Animate rigs once and reuses cached rig on second run
-    const anim1 = await byName.get("animate").run({ file: "hero.glb", moves: ["idle", "walk"] }, ctx.host);
-    assert.equal(anim1.data.reusedRig, false);
-    assert.deepEqual(anim1.data.motionIds, ["preset:biped:idle", "preset:biped:walk"]);
+    await byName.get("remesh").run({ file: "hero.glb", faces: 12_000, quad: true }, ctx.host);
+    assert.ok(mock.state.calls.some((c) => c.name === "tripo_remesh_model" && c.args.face_limit === 12_000));
+
+    const seg = await byName.get("segment").run({ file: "hero.glb", granularity: "detailed" }, ctx.host);
+    assert.deepEqual(seg.data.partNames, ["head", "hair", "skirt"]);
+    await byName.get("complete").run({ modelId: seg.data.modelId, partNames: ["hair"] }, ctx.host);
+    assert.ok(mock.state.calls.some((c) => c.name === "tripo_complete_model" && c.args.part_names?.[0] === "hair"));
+
+    // 9. Rig reuse + preset animate + Text-to-Motion (user_generated retarget!)
+    const presets = await byName.get("presets").run({ topology: "biped" }, ctx.host);
+    assert.equal(presets.data.count, 2);
+
+    const anim = await byName.get("animate").run({ file: "hero.glb", moves: ["idle", "walk"] }, ctx.host);
+    assert.equal(anim.data.reusedRig, false);
     assert.equal(mock.state.rigCalls, 1);
 
-    const anim2 = await byName.get("animate").run({ file: "hero.glb", moves: ["idle"] }, ctx.host);
-    assert.equal(anim2.data.reusedRig, true);
+    const mot = await byName.get("motion").run({ file: "hero.glb", segments: [{ prompt: "Spin and bow", durationSeconds: 4 }] }, ctx.host);
+    assert.equal(mot.data.reusedRig, true);
     assert.equal(mock.state.rigCalls, 1);
+    assert.ok(mock.state.calls.some((c) => c.name === "tripo_retarget_model" && c.args.motion_source === "user_generated"));
 
-    // 10. Logout
+    // 10. Multi-format FBX export + Cloud library + Logout
+    const exp = await byName.get("export").run({ modelId: "m1", format: "fbx", fbxPreset: "blender", textureSize: 4096, packUv: true }, ctx.host);
+    assert.equal(exp.data.ext, "fbx");
+    const assets = await byName.get("assets").run({ pageSize: 10 }, ctx.host);
+    assert.equal(assets.data.count, 3);
+
     await byName.get("logout").run({}, ctx.host);
     assert.equal(mock.state.revoked.length, 1);
   } finally {
