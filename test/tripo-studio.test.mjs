@@ -394,8 +394,10 @@ test("Tripo Studio end-to-end OAuth 2.1 PKCE, refresh, Canvas 3D generation, fil
       const p = ctx.progresses.find((each) => each.message.includes("http://"));
       if (p) authUrl = /https?:\/\/\S+/.exec(p.message)?.[0];
     }
-    assert.ok(authUrl, "login must emit authorization URL in progress");
-    // Simulate user approving in browser (follows 302 redirect straight to plugin loopback callback).
+    assert.ok(authUrl, "login must emit short loopback /start URL in progress");
+    assert.match(authUrl, /^http:\/\/127\.0\.0\.1:\d+\/start$/);
+    assert.ok(authUrl.length < 60, "start URL must stay far under OhMyGame's 300-char progress truncation limit");
+    // Simulate user approving in browser (follows /start 302 -> /oauth2/auth 302 -> /callback 200).
     const browserRes = await fetch(authUrl, { redirect: "follow" });
     assert.equal(browserRes.status, 200);
     const loginResult = await loginPromise;

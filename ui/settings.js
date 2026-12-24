@@ -98,7 +98,7 @@ function showNotice(text, tone = "info") {
 function setSignedInView(status) {
   const signedIn = Boolean(status?.signedIn);
   badge.textContent = signedIn ? STR.connected : status?.pendingUrl ? STR.waiting : STR.disconnected;
-  badge.setAttribute("tone", signedIn ? "success" : status?.pendingUrl ? "warning" : "neutral");
+  badge.setAttribute("tone", signedIn ? "good" : status?.pendingUrl ? "warning" : "neutral");
   btnLogin.hidden = signedIn;
   btnRefresh.hidden = !signedIn;
   btnLogout.hidden = !signedIn;
@@ -144,7 +144,7 @@ async function loadStatus() {
       await refreshAccountDetails();
     }
   } catch (err) {
-    showNotice(err instanceof Error ? err.message : String(err), "danger");
+    showNotice(err instanceof Error ? err.message : String(err), "bad");
   }
 }
 
@@ -163,10 +163,10 @@ btnLogin.addEventListener("click", async () => {
         pendingPanel.hidden = false;
       }
     });
-    showNotice(STR.signedInOk, "success");
+    showNotice(STR.signedInOk, "good");
     await loadStatus();
   } catch (err) {
-    showNotice(err instanceof Error ? err.message : String(err), "danger");
+    showNotice(err instanceof Error ? err.message : String(err), "bad");
     await loadStatus();
   } finally {
     btnLogin.disabled = false;
@@ -181,7 +181,7 @@ btnCopy.addEventListener("click", async () => {
     await omg.copy(url);
     showNotice(STR.copied, "info");
   } catch (err) {
-    showNotice(err instanceof Error ? err.message : String(err), "danger");
+    showNotice(err instanceof Error ? err.message : String(err), "bad");
   }
 });
 
@@ -192,10 +192,10 @@ btnComplete.addEventListener("click", async () => {
   try {
     await omg.call("tripo_studio_login_complete", { callbackUrl });
     callbackInput.value = "";
-    showNotice(STR.signedInOk, "success");
+    showNotice(STR.signedInOk, "good");
     await loadStatus();
   } catch (err) {
-    showNotice(err instanceof Error ? err.message : String(err), "danger");
+    showNotice(err instanceof Error ? err.message : String(err), "bad");
   } finally {
     btnComplete.disabled = false;
   }
@@ -221,7 +221,7 @@ btnLogout.addEventListener("click", async () => {
     showNotice(STR.signedOutOk, "info");
     await loadStatus();
   } catch (err) {
-    showNotice(err instanceof Error ? err.message : String(err), "danger");
+    showNotice(err instanceof Error ? err.message : String(err), "bad");
   } finally {
     btnLogout.disabled = false;
   }
