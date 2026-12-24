@@ -115,24 +115,30 @@ function setSignedInView(status) {
 }
 
 async function refreshAccountDetails() {
-  try {
-    const [bal, tools] = await Promise.all([
-      omg.call("tripo_studio_balance", {}).catch(() => null),
-      omg.call("tripo_studio_tools", {}).catch(() => null),
-    ]);
-    if (bal?.data) {
-      if (typeof bal.data.credits === "number") {
-        valCredits.textContent = bal.data.credits.toLocaleString();
-      } else {
-        valCredits.textContent = bal.data.connected ? "OK" : "—";
-      }
-      if (bal.data.plan) valPlan.textContent = String(bal.data.plan);
+  let firstError = "";
+  const [bal, tools] = await Promise.all([
+    omg.call("tripo_studio_balance", {}).catch((err) => {
+      firstError = firstError || (err instanceof Error ? err.message : String(err));
+      return null;
+    }),
+    omg.call("tripo_studio_tools", {}).catch((err) => {
+      firstError = firstError || (err instanceof Error ? err.message : String(err));
+      return null;
+    }),
+  ]);
+  if (bal?.data) {
+    if (typeof bal.data.credits === "number") {
+      valCredits.textContent = bal.data.credits.toLocaleString();
+    } else {
+      valCredits.textContent = bal.data.connected ? "OK" : "—";
     }
-    if (tools?.data && typeof tools.data.count === "number") {
-      valTools.textContent = String(tools.data.count);
-    }
-  } catch {
-    // Keep last shown status cleanly.
+    if (bal.data.plan) valPlan.textContent = String(bal.data.plan);
+  }
+  if (tools?.data && typeof tools.data.count === "number") {
+    valTools.textContent = String(tools.data.count);
+  }
+  if (firstError) {
+    showNotice(firstError, "bad");
   }
 }
 

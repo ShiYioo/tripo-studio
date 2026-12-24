@@ -4,7 +4,7 @@
     "en": "Tripo Studio",
     "zh-CN": "Tripo Studio"
   },
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": {
     "en": "Generate, retexture, optimize, and animate 3D models on Canvas using your Tripo Studio subscription credits (OAuth, no API key)",
     "zh-CN": "使用 Tripo Studio 网页订阅积分在画布上生成、重绘贴图、优化低模与绑定动画 3D 模型（OAuth 登录，无需 API Key）"
