@@ -535,15 +535,17 @@ test("Tripo Studio v0.2.0 full official workflow parity: OAuth PKCE, 4-view/spli
     const mvImgs = await byName.get("multiview_images").run({ file: "ref.png" }, ctx.host);
     assert.equal(mvImgs.data.views.length, 4);
     assert.ok(mvImgs.data.viewMap.front && mvImgs.data.viewMap.left && mvImgs.data.viewMap.back && mvImgs.data.viewMap.right);
+    assert.ok(mvImgs.text.includes("front:") && mvImgs.text.includes("back:"), "multiview_images text must list saved view paths for agents");
 
     const split = await byName.get("split_image").run({ file: "ref.png" }, ctx.host);
     assert.equal(split.data.images.length, 3);
+    assert.ok(split.text.includes("tripo-split-"), "split_image text must list saved crop paths for agents");
 
     const upscaled = await byName.get("upscale_image").run({ file: "ref.png" }, ctx.host);
     assert.ok(upscaled.data.image.path.endsWith(".png"));
 
     // 4. HD v3.5 Detailed omits face_limit by default (official native 5M high-poly!), sends geometry_quality + texture_mode + delight + negative_prompt
-    await byName.get("model").run({
+    const hdRes = await byName.get("model").run({
       prompt: "anime mecha knight",
       negativePrompt: "blurry",
       model: "v3.5-20261108",
@@ -553,6 +555,7 @@ test("Tripo Studio v0.2.0 full official workflow parity: OAuth PKCE, 4-view/spli
       pbr: true,
       delight: true,
     }, ctx.host);
+    assert.ok(hdRes.text.includes(`(modelId: ${hdRes.data.modelId})`), "model text must include modelId for agent chaining");
     const hdCall = mock.state.calls.find((c) => c.name === "tripo_text_to_model");
     assert.equal("face_limit" in hdCall.args, false, "omitting faces must preserve Tripo Studio's native high-poly default");
     assert.equal(hdCall.args.geometry_quality, "detailed");
