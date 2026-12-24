@@ -1,0 +1,164 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="/_ohmygame/plugin-ui.css" />
+    <script type="module" src="/_ohmygame/ui/1/index.js"></script>
+    <script type="module" src="settings.js"></script>
+    <style>
+      body {
+        margin: 0;
+        background: transparent;
+        color: var(--color-text);
+        font-family: var(--font-sans);
+      }
+      .wrap {
+        display: grid;
+        gap: var(--space-3);
+        padding: var(--space-3);
+      }
+      .card {
+        display: grid;
+        gap: var(--space-3);
+        padding: var(--space-4);
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-lg);
+        background: var(--color-surface);
+      }
+      .header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-2);
+        flex-wrap: wrap;
+      }
+      .title-group {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
+      }
+      .title {
+        margin: 0;
+        font-size: var(--text-md);
+        font-weight: 600;
+      }
+      .desc {
+        margin: 0;
+        font-size: var(--text-sm);
+        color: var(--color-text-secondary);
+        line-height: 1.5;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
+        flex-wrap: wrap;
+      }
+      .row omg-input {
+        flex: 1 1 220px;
+        min-width: 0;
+      }
+      .metrics {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: var(--space-2);
+      }
+      .metric {
+        padding: var(--space-2) var(--space-3);
+        border-radius: var(--radius-md);
+        background: var(--color-fill);
+        border: 1px solid var(--color-hairline);
+      }
+      .metric-label {
+        font-size: var(--text-xs);
+        color: var(--color-text-tertiary);
+        margin-bottom: 2px;
+      }
+      .metric-value {
+        font-size: var(--text-md);
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+      .pending-box {
+        display: grid;
+        gap: var(--space-2);
+        padding: var(--space-3);
+        border-radius: var(--radius-md);
+        background: var(--color-fill);
+        border: 1px solid var(--color-border);
+      }
+      .hint-code {
+        font-family: var(--font-mono);
+        font-size: var(--text-xs);
+        padding: 2px 6px;
+        border-radius: var(--radius-sm);
+        background: var(--color-fill);
+        border: 1px solid var(--color-hairline);
+      }
+      [hidden] {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <section class="card">
+        <div class="header">
+          <div class="title-group">
+            <h2 class="title" id="t-heading">Tripo Studio</h2>
+            <omg-badge id="status-badge">Checking…</omg-badge>
+          </div>
+          <div class="row">
+            <omg-button id="btn-login" variant="primary">Sign in with Tripo Studio</omg-button>
+            <omg-button id="btn-refresh" hidden>Refresh balance</omg-button>
+            <omg-button id="btn-logout" variant="danger" hidden>Sign out</omg-button>
+          </div>
+        </div>
+
+        <p class="desc" id="t-subtitle">
+          Authorize your personal Tripo Studio account via OAuth 2.1 to spend your Studio subscription credits directly on Canvas model-3d nodes — no developer API key needed.
+        </p>
+
+        <div id="signed-in-panel" class="metrics" hidden>
+          <div class="metric">
+            <div class="metric-label" id="t-credits-label">Studio Credits</div>
+            <div class="metric-value" id="val-credits">—</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label" id="t-plan-label">Plan / Session</div>
+            <div class="metric-value" id="val-plan">—</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label" id="t-tools-label">MCP Tools</div>
+            <div class="metric-value" id="val-tools">—</div>
+          </div>
+        </div>
+
+        <div id="pending-panel" class="pending-box" hidden>
+          <p class="desc" id="t-pending-hint">
+            Copy this link and open it in your browser to approve Tripo Studio access. This page will update automatically once approved.
+          </p>
+          <div class="row">
+            <omg-input id="auth-url" readonly aria-label="Authorization URL"></omg-input>
+            <omg-button id="btn-copy" variant="primary">Copy sign-in link</omg-button>
+          </div>
+          <omg-disclosure id="manual-disclosure" summary="Remote browser? Paste callback URL manually">
+            <div class="row" style="margin-top: var(--space-2);">
+              <omg-input id="callback-input" placeholder="http://127.0.0.1:.../callback?code=...&state=..." aria-label="Callback URL"></omg-input>
+              <omg-button id="btn-complete">Complete</omg-button>
+            </div>
+          </omg-disclosure>
+        </div>
+
+        <omg-banner id="notice" hidden></omg-banner>
+      </section>
+
+      <section class="card">
+        <h3 class="title" id="t-canvas-title">Using on Canvas</h3>
+        <p class="desc" id="t-canvas-desc">
+          After signing in, open any project Canvas, add a <strong>3D Model</strong> node, and pick <strong>Tripo HD v3.5</strong> or <strong>Tripo Smart Mesh P2 / P1</strong> from the model selector. Or run <span class="hint-code">omg gen 3d --model tripo-studio/v3.5-20261108</span>.
+        </p>
+      </section>
+    </main>
+  </body>
+</html>

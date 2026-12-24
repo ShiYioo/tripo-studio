@@ -1,0 +1,42 @@
+{
+  "name": "tripo-studio",
+  "displayName": {
+    "en": "Tripo Studio",
+    "zh-CN": "Tripo Studio"
+  },
+  "version": "0.1.0",
+  "description": {
+    "en": "Generate, retexture, optimize, and animate 3D models on Canvas using your Tripo Studio subscription credits (OAuth, no API key)",
+    "zh-CN": "使用 Tripo Studio 网页订阅积分在画布上生成、重绘贴图、优化低模与绑定动画 3D 模型（OAuth 登录，无需 API Key）"
+  },
+  "about": {
+    "en": "Connects OhMyGame directly to Tripo Studio MCP (https://msapi.tripo3d.ai/mcp) via OAuth 2.1 PKCE so your personal Tripo Studio subscription credits (Basic, Starter, Pro, Advanced, Max) work natively in Canvas model-3d nodes, `omg gen 3d`, and 3D file actions — without purchasing separate developer API credits.",
+    "zh-CN": "通过 OAuth 2.1 PKCE 直连 Tripo Studio MCP（https://msapi.tripo3d.ai/mcp），让你的 Tripo Studio 个人订阅积分（含 Pro / Advanced / Max）直接用于画布 model-3d 节点、`omg gen 3d` 以及 3D 文件右键动作，无需额外充值开发者 API 积分。"
+  },
+  "homepage": "https://github.com/ShiYioo/tripo-studio",
+  "icon": "assets/icon.svg",
+  "categories": ["3d", "integration"],
+  "try": [
+    {
+      "en": "Generate a low-poly treasure chest 3D model with Tripo Studio and place it on the canvas.",
+      "zh-CN": "用 Tripo Studio 生成一个低模宝箱 3D 模型并放到画布上。"
+    },
+    {
+      "en": "Check my Tripo Studio credit balance.",
+      "zh-CN": "查一下我的 Tripo Studio 剩余积分。"
+    }
+  ],
+  "entries": "./entries.mjs",
+  "pages": [
+    {
+      "id": "settings",
+      "place": "settings",
+      "file": "ui/settings.html",
+      "title": {
+        "en": "Tripo Studio",
+        "zh-CN": "Tripo Studio"
+      }
+    }
+  ],
+  "skills": "skills"
+}
